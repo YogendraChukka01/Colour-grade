@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: chroma-engine
+    runtime: docker
+    plan: free
+    branch: main
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: PORT
+        value: "8100"
+      - key: MAX_UPLOAD_MB
+        value: "12"
+      - key: MAX_PIXELS
+        value: "13000000"

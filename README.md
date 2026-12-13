@@ -19,6 +19,19 @@ Alternatively run `docker compose up --build` and use the same address. On this 
 
 For hot reload use separate terminals for `.venv/bin/uvicorn backend.main:app --reload --port 8100` and `npm --prefix frontend run dev`. Stop the single-server studio first. Vite proxies the API on port 8100.
 
+## Deploy on Render
+
+Create a **Blueprint** in the Render dashboard and connect this GitHub repository.
+Render reads `render.yaml` from `main` and builds the Docker image. Keep a single
+instance so the upload, preview and export requests share image sessions. The
+Blueprint selects the Free plan and sets hosted limits of 12 MiB per upload and
+13 megapixels per image. Local limits are unchanged. Free services can sleep,
+which clears image sessions.
+
+After Render reports the service is live, open its URL, upload a photo, change an
+adjustment and export a PNG. Check that the export has the original oriented
+dimensions.
+
 ## Grade a photo
 
 1. Select **Upload** or drop a file. Auto chooses a direction based on scene cues and calculates the adjustments.
