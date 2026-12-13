@@ -1,0 +1,10 @@
+*
+!pyproject.toml
+!uv.lock
+!backend/
+!frontend/
+frontend/node_modules
+frontend/dist
+frontend/test-results
+**/__pycache__
+**/*.onnx

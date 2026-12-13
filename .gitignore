@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.pyc
+.*_cache/
+node_modules/
+dist/
+.env
+*.onnx
+test-results/
+benchmarks/output/
+datasets/local/

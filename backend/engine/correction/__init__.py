@@ -1,0 +1,82 @@
+import cv2
+import numpy as np
+
+
+def lut3d(x, table):
+    n = len(table)
+    if n < 2 or table.shape != (n, n, n, 3):
+        raise ValueError("Expected cubic RGB LUT")
+    pos = x.clip(0, 1) * (n - 1)
+    base = np.minimum(pos.astype("int32"), n - 2)
+    f = pos - base
+    out = np.zeros_like(x)
+    for offset in np.ndindex(2, 2, 2):
+        w = np.where(offset, f, 1 - f).prod(axis=-1, keepdims=True)
+        out += table[tuple(np.moveaxis(base + offset, -1, 0))] * w
+    return out
+
+
+def correct(x, p):
+    t, j = p["temperature"], p["tint"]
+    lin = np.where(x <= 0.04045, x / 12.92, ((x + 0.055) / 1.055) ** 2.4)
+    lin *= 2 ** p["exposure"] * np.array(
+        [1 + t + j / 2, 1 - j, 1 - t + j / 2], np.float32
+    )
+    # Smooth shoulder above diffuse white
+    excess = np.maximum(lin - 0.78, 0)
+    lin = lin - excess + excess / (1 + excess / 0.22)
+    z = np.where(lin <= 0.0031308, lin * 12.92, 1.055 * lin ** (1 / 2.4) - 0.055)
+    lightness = cv2.cvtColor(z, cv2.COLOR_RGB2GRAY)[..., None]
+    u = ((lightness - p["black_point"]) / (p["white_point"] - p["black_point"])).clip(
+        0, 1
+    ) ** (1 / p["gamma"])
+    u += (
+        u
+        * (1 - u)
+        * (p["contrast"] * (u - 0.5) * 3 + p["shadows"] * (1 - u) + p["highlights"] * u)
+    )
+    u += p["blacks"] * (1 - u) ** 3 + p["whites"] * u**3
+    return z + (u - lightness)
+
+
+def grade(x, p, mask, lut=None):
+    z = correct(x, p)
+    h, lightness, s = cv2.split(cv2.cvtColor(z.clip(0, 1), cv2.COLOR_RGB2HLS))
+    h = (h + p["hue"] * np.sin(np.deg2rad(h)) * s) % 360
+    s *= 1 + p["saturation"] + p["vibrance"] * (1 - s)
+    y = cv2.cvtColor(cv2.merge((h, lightness, s.clip(0, 1))), cv2.COLOR_HLS2RGB)
+    lightness = lightness[..., None]
+    cold, warm = p["balance"]
+    y += y * (1 - y) * np.asarray(p["rgb_curves"], np.float32)
+    y += (
+        4
+        * lightness
+        * (1 - lightness)
+        * (
+            cold * (1 - lightness) * np.array([-0.65, 0.18, 0.55], np.float32)
+            + warm * lightness * np.array([0.55, 0.12, -0.55], np.float32)
+        )
+    )
+    if lut is not None:
+        y = lut3d(y, lut)
+    if p["protect"]:
+        d = y - x
+        y -= (
+            mask[..., None]
+            * 0.88
+            * (d - cv2.cvtColor(d, cv2.COLOR_RGB2GRAY)[..., None])
+        )
+    y = x + p["intensity"] * (y - x)
+    if not np.isfinite(y).all():
+        raise ValueError("Non-finite render")
+    # Compress chroma toward the achromatic axis to fit sRGB
+    center = y.mean(-1, keepdims=True).clip(0, 1)
+    diff = y - center
+    scale = np.minimum(
+        1,
+        np.minimum(
+            (1 - center) / np.maximum(diff.max(-1, keepdims=True), 1e-7),
+            center / np.maximum(-diff.min(-1, keepdims=True), 1e-7),
+        ),
+    )
+    return (center + scale * diff).clip(0, 1), int((scale < 0.999).sum())

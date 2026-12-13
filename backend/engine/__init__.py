@@ -1,0 +1,49 @@
+import cv2
+import numpy as np
+from PIL import Image
+
+from backend.core.images import small
+
+from .analysis import analyze as analyze
+from .correction import grade
+from .grading import predict as predict
+from .validation import validate
+
+
+def render(im, p, mask, lut=None):
+    if not p["intensity"]:
+        return im, 0.0
+    w, h = im.size
+    mask = cv2.resize(mask, (w, h))
+    out = Image.new(im.mode, im.size)
+    count = 0
+    step = max(1, 400000 // w)
+    for top in range(0, h, step):
+        end = min(h, top + step)
+        tile = im.crop((0, top, w, end))
+        x = np.asarray(tile.convert("RGB"), np.float32) / 255
+        y, n = grade(x, p, mask[top:end], lut)
+        count += n
+        part = Image.fromarray(np.rint(y * 255).astype("uint8"))
+        if im.mode == "RGBA":
+            part.putalpha(tile.getchannel("A"))
+        out.paste(part, (0, top))
+    return out, count / (w * h)
+
+
+def checked(im, p, mask):
+    def sample(image):
+        return np.asarray(small(image).convert("RGB"), np.float32) / 255
+
+    source = sample(im)
+    history = []
+    for scale in (1, 0.7, 0.45, 0.2, 0):
+        config = {**p, "intensity": p["intensity"] * scale}
+        out, gamut = render(im, config, mask)
+        if out.size != im.size:
+            raise ValueError("Resolution changed")
+        q = validate(source, sample(out), mask, gamut)
+        if not q["issues"]:
+            return out, config, {**q, "retries": history}
+        history.append(q["issues"])
+    raise ValueError("Unsafe output")

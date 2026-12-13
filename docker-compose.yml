@@ -1,0 +1,14 @@
+services:
+  studio:
+    build: .
+    ports:
+      - "127.0.0.1:3000:8100"
+    environment:
+      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-40}
+      MAX_PIXELS: ${MAX_PIXELS:-48000000}
+      TTL_SECONDS: ${TTL_SECONDS:-1800}
+      TIMEOUT_SECONDS: ${TIMEOUT_SECONDS:-120}
+    read_only: true
+    tmpfs: [/tmp]
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8100/health')"]
