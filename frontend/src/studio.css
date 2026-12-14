@@ -398,3 +398,49 @@ summary {
     height: 76px;
   }
 }
+.colour-lock + small {
+  display: block;
+  margin: 5px 0 16px;
+}
+.tone-strip {
+  display: flex;
+  justify-content: space-between;
+  background: #858890;
+  border-radius: 3px;
+  overflow: hidden;
+  height: 6px;
+}
+.tone-strip div:first-child {
+  background: #434750;
+}
+.tone-strip div:last-child {
+  background: #eceff4;
+}
+.tone-values {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  margin: 6px 0 14px;
+  font-variant-numeric: tabular-nums;
+}
+.layers {
+  display: flex;
+  gap: 6px;
+}
+.layers button {
+  font-size: 12px;
+  padding: 6px;
+  flex: 1 0 auto;
+}
+.layers button[aria-pressed="true"] {
+  background: #1c3335;
+  color: var(--cyan);
+  border-color: #40706d;
+}
+.structure-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: rgb(0 0 0 / 38%);
+}

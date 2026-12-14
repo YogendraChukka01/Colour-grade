@@ -16,16 +16,57 @@ def lut3d(x, table):
     return out
 
 
-def correct(x, p):
-    t, j = p["temperature"], p["tint"]
-    lin = np.where(x <= 0.04045, x / 12.92, ((x + 0.055) / 1.055) ** 2.4)
-    lin *= 2 ** p["exposure"] * np.array(
-        [1 + t + j / 2, 1 - j, 1 - t + j / 2], np.float32
+def linearize(rgb):
+    return np.where(rgb <= 0.04045, rgb / 12.92, ((rgb + 0.055) / 1.055) ** 2.4)
+
+
+def srgb(lin):
+    return np.where(lin <= 0.0031308, lin * 12.92, 1.055 * lin ** (1 / 2.4) - 0.055)
+
+
+def luminance(lin):
+    return (lin[..., 0] * 0.2126 + lin[..., 1] * 0.7152 + lin[..., 2] * 0.0722)[
+        ..., None
+    ]
+
+
+def preserve_luminance(source, graded):
+    # Project onto the source's constant-Y plane, then fit chroma inside the RGB cube.
+    target = luminance(source)
+    lin = linearize(graded.clip(0, 1))
+    chroma = lin - luminance(lin)
+    scale = np.minimum(
+        1,
+        np.minimum(
+            (1 - target) / np.maximum(chroma.max(-1, keepdims=True), 1e-7),
+            target / np.maximum(-chroma.min(-1, keepdims=True), 1e-7),
+        ),
     )
+    fitted = (target + scale * chroma).clip(0, 1)
+    # Existing clipped whites and blacks have no chroma headroom. Count only
+    # substantial compression in pixels where the original carries tone.
+    excursion = np.max(np.abs((1 - scale) * chroma), axis=-1, keepdims=True)
+    compressed = (excursion > 0.005) & (target > 0) & (target < 1)
+    return srgb(fitted), int(compressed.sum())
+
+
+def correct(x, p, field=None):
+    source = linearize(x)
+    t, j = p["temperature"], p["tint"]
+    lin = source * (2 ** p["exposure"])
+    if field is not None:
+        # Compensate opposing casts only where the local analysis has neutral evidence.
+        t = t - p["local_balance"] * field[..., 2].clip(-0.1, 0.1)
+        j = j + p["local_balance"] * field[..., 3].clip(-0.08, 0.08)
+    lin[..., 0] *= 1 + t + j / 2
+    lin[..., 1] *= 1 - j
+    lin[..., 2] *= 1 - t + j / 2
+    if p.get("colour_only"):
+        return srgb(lin)
     # Smooth shoulder above diffuse white
     excess = np.maximum(lin - 0.78, 0)
     lin = lin - excess + excess / (1 + excess / 0.22)
-    z = np.where(lin <= 0.0031308, lin * 12.92, 1.055 * lin ** (1 / 2.4) - 0.055)
+    z = srgb(lin)
     lightness = cv2.cvtColor(z, cv2.COLOR_RGB2GRAY)[..., None]
     u = ((lightness - p["black_point"]) / (p["white_point"] - p["black_point"])).clip(
         0, 1
@@ -39,8 +80,8 @@ def correct(x, p):
     return z + (u - lightness)
 
 
-def grade(x, p, mask, lut=None):
-    z = correct(x, p)
+def grade(x, p, mask, lut=None, field=None):
+    z = correct(x, p, field)
     h, lightness, s = cv2.split(cv2.cvtColor(z.clip(0, 1), cv2.COLOR_RGB2HLS))
     h = (h + p["hue"] * np.sin(np.deg2rad(h)) * s) % 360
     s *= 1 + p["saturation"] + p["vibrance"] * (1 - s)
@@ -59,6 +100,11 @@ def grade(x, p, mask, lut=None):
     )
     if lut is not None:
         y = lut3d(y, lut)
+    if field is not None:
+        focus, texture = field[..., 0], field[..., 1]
+        attenuation = (0.27 * focus + p["detail_protection"] * texture).clip(0, 0.65)
+        # Protect object colour and fine detail without filtering source pixels.
+        y += (z - y) * attenuation[..., None]
     if p["protect"]:
         d = y - x
         y -= (
@@ -69,6 +115,8 @@ def grade(x, p, mask, lut=None):
     y = x + p["intensity"] * (y - x)
     if not np.isfinite(y).all():
         raise ValueError("Non-finite render")
+    if p.get("colour_only"):
+        return preserve_luminance(linearize(x), y)
     # Compress chroma toward the achromatic axis to fit sRGB
     center = y.mean(-1, keepdims=True).clip(0, 1)
     diff = y - center

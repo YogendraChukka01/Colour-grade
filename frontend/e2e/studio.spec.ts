@@ -15,9 +15,24 @@ for (const width of [1440, 390])
       .setInputFiles("public/astronaut.png");
     await expect(page.getByText("512 × 512 · sRGB")).toBeVisible();
     await expect(save).toBeEnabled();
+    const lock = page.getByRole("button", { name: "Colour only" });
+    await expect(lock).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByLabel(/^exposure/i)).toHaveCount(0);
+    for (const name of ["Focus", "Detail", "Colour cast"]) {
+      await page.getByRole("button", { name, exact: true }).click();
+      await expect(
+        page.getByRole("img", { name: name + " analysis map" }),
+      ).toBeVisible();
+      if (name === "Focus")
+        await page.screenshot({ path: "/tmp/focus" + width + ".png" });
+    }
+    await page.getByRole("button", { name: "Compare" }).click();
     await page.getByLabel("Comparison").press("ArrowLeft");
-    await page.getByLabel("Aesthetic").selectOption("Warm cinematic");
+    await lock.click();
     await page.getByLabel(/^exposure/i).press("ArrowRight");
+    await lock.click();
+    await page.getByLabel("Aesthetic").selectOption("Warm cinematic");
+    await page.getByLabel(/^temperature/i).press("ArrowRight");
     await expect(page.getByRole("status")).toHaveText("Warm cinematic");
     await page.getByRole("button", { name: "Skin protection" }).click();
     await expect(save).toBeEnabled();

@@ -22,6 +22,10 @@ curl -fsS "$base/api/export" -H 'Content-Type: application/json' \
   -o /tmp/chroma.png
 ```
 
+The studio sends `"colour_only": true` by default. Use this on grade, preview and export to lock source luminance. Exposure, contrast, black and white levels and tonal offsets are ignored in this mode. For compatibility, omitting the flag retains the original colour and tone pipeline.
+
+The analyze response includes `analysis.structure`. Its grid has at most 32 cells on the long side and uses row-major order. Divide each cell by 1000 for the focus and texture weights, local red-minus-blue residual and local green-minus-magenta residual, in that order. The studio interpolates these measurements over the original for inspection. The renderer uses the cached grid. The grid is excluded from the resolved settings.
+
 Only id is required. Defaults are Auto, intensity 1, protect true, no manual offsets and PNG. Intensity is 0–1 and each manual offset is normalized to −1 through 1. Exposure offsets span ±1.5 EV before bounding. Format accepts PNG, JPEG and WEBP. WebP dimensions cannot exceed 16,383. Grading is stateless relative to earlier edits. Send the complete desired settings each time.
 
 Analysis includes scene scores, face count, subject and background lightness estimates where available, relative temperature, tonal and saturation statistics, six or fewer dominant colours, 64 bins per RGB channel, and 5th, median and 95th percentile LAB/HSV triplets. Correction parameters are unblended. The returned intensity reflects any safety reductions.

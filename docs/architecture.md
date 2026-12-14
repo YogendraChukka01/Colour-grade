@@ -13,6 +13,12 @@ The backend decodes supported images from bytes with Pillow, normalizes EXIF ori
 - `render(image, config, mask, lut=None)` works in horizontal strips of at most 400,000 pixels. It resizes the mask once, keeps RGB in float32 and copies source alpha. The returned fraction describes final gamut compression. The optional LUT takes a normalized N×N×N×3 RGB array indexed in R,G,B order. Trilinear interpolation weights the eight neighbours. The benchmark uses a generated fixed table for comparison only.
 - `checked(image, config, mask)` compares normalized source and rendered samples. It reduces intensity to 70%, 45%, 20% and finally zero if required. Preview and export resolve the same settings. Export rechecks full-render samples and can further reduce intensity. The response records any rejected attempts.
 
+## Regional colour grading
+
+The analysis pass pools colour difference from the outer frame, face coverage, luminance texture at two scales and evidence from neutral midtones on a compact grid. Low-confidence local casts shrink toward the global estimate. Fully transparent pixels have zero weight in the grid. Rendering interpolates the same grid in absolute image coordinates for every strip, attenuating style changes over likely focal regions and texture. Analysis overlays are rendered only in the browser.
+
+The studio defaults to colour-only grading. It bypasses the exposure, shoulder and tone operations below. After white balance, stylization and protection, the engine converts the adjusted RGB values to linear light, subtracts their Rec. 709 luminance and adds the original pixel luminance. It scales the remaining chroma around that neutral value to fit the gamut. This preserves relative luminance before quantization. The reference is the colour-managed sRGB source. Eight-bit rounding introduces small differences and lossy export introduces further changes.
+
 ## Colour operations
 
 1. Invert the sRGB transfer function, multiply linear RGB by exposure and white balance gains, apply a soft shoulder and return to display RGB.

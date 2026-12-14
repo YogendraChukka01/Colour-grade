@@ -80,3 +80,18 @@ def test_invalid_upload_and_limits(monkeypatch):
         ).status_code
         == 403
     )
+
+
+def test_structure_preview_matches_export():
+    import base64
+
+    im = Image.open("frontend/public/coffee.png").convert("RGB")
+    res = client.post(
+        "/api/analyze", files={"file": ("coffee.png", encode(im, "PNG"))}
+    ).json()
+    assert len(res["analysis"]["structure"]["grid"][0]) == 32
+    payload = {"id": res["id"], "colour_only": True, "manual": {"exposure": 1}}
+    grade = client.post("/api/preview", json=payload).json()
+    assert grade["config"]["colour_only"] and grade["config"]["exposure"] == 0
+    export = client.post("/api/export", json=payload)
+    assert base64.b64decode(grade["preview"].split(",")[1]) == export.content

@@ -5,6 +5,7 @@ from backend.core.images import small
 
 from ..protection import skin
 from ..segmentation import model, regions
+from .structure import measure_structure
 
 
 def distribution(x):
@@ -12,7 +13,17 @@ def distribution(x):
 
 
 def analyze(im):
-    rgb = np.asarray(small(im).convert("RGB"))
+    preview = small(im)
+    rgb = np.asarray(preview.convert("RGB"))
+    alpha = (
+        np.asarray(preview.getchannel("A"), np.float32) / 255
+        if preview.mode == "RGBA"
+        else np.ones(rgb.shape[:2], np.float32)
+    )
+    if preview.mode == "RGBA":
+        visible = alpha > 0
+        rgb = rgb.copy()
+        rgb[~visible] = rgb[visible].mean(0) if visible.any() else 0
     face, n = regions(rgb)
     x = rgb.astype(np.float32) / 255
     mask = skin(x, face)
@@ -21,6 +32,7 @@ def analyze(im):
     y = lab[:, :, 0] / 100
     low, mid, high = np.percentile(y, [1, 50, 99])
     neutral = (s < 0.2) & (v > 0.2) & (v < 0.94)
+    structure = measure_structure(x, lab, face, mask, neutral, alpha)
     cast = x[neutral].mean(0) if neutral.any() else np.zeros(3)
     cast = cast - cast.mean()
     warmth = float(cast[0] - cast[2])
@@ -70,6 +82,7 @@ def analyze(im):
     ]
     means = [a.mean() for a in sides]
     result = dict(
+        structure=structure,
         scene=scene,
         confidence=min(0.95, float(scores[scene])),
         scores={k: round(float(v), 3) for k, v in scores.items()},

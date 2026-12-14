@@ -14,13 +14,25 @@ import {
   Aperture,
   ShieldCheck,
   ChartNoAxesColumn,
+  Palette,
   ChevronDown,
 } from "lucide-react";
 import { defaults, call, percent, type Photo, type Grade } from "./client";
+import { StructurePanel, StructureOverlay, type Layer } from "./Structure";
 import "./studio.css";
 
 const samples = ["coffee.png", "rocket.jpg", "astronaut.png"];
-function Analysis({ photo, grade }: { photo: Photo; grade?: Grade }) {
+function Analysis({
+  photo,
+  grade,
+  layer,
+  select,
+}: {
+  photo: Photo;
+  grade?: Grade;
+  layer?: Layer;
+  select: (layer?: Layer) => void;
+}) {
   const a = photo.analysis,
     max = Math.max(...a.histogram.flat());
   return (
@@ -42,6 +54,7 @@ function Analysis({ photo, grade }: { photo: Photo; grade?: Grade }) {
           <div key={i} title={color} style={{ background: color }} />
         ))}
       </div>
+      <StructurePanel structure={a.structure} layer={layer} select={select} />
       <h3>RGB Histogram</h3>
       <svg
         role="img"
@@ -88,6 +101,7 @@ function Studio() {
       styles: ["Auto"],
       controls: [],
     });
+  const [layer, inspect] = useState<Layer>();
   const [mode, view] = useState("Compare"),
     [split, slide] = useState(46),
     [busy, status] = useState("Loading"),
@@ -110,6 +124,7 @@ function Studio() {
   }
   async function load(source: string | File) {
     const signal = next();
+    inspect(undefined);
     status("Analysing");
     setGrade(undefined);
     setPhoto(undefined);
@@ -144,6 +159,7 @@ function Studio() {
   }, []);
   useEffect(() => {
     if (!photo) return;
+    inspect(undefined);
     const signal = next();
     status("Rendering");
     const timer = setTimeout(async () => {
@@ -232,6 +248,7 @@ function Studio() {
             aria-label="Reset"
             onClick={() => {
               set({ ...defaults, intensity: 0 });
+              inspect(undefined);
               view("Graded");
             }}
           >
@@ -272,8 +289,11 @@ function Studio() {
               ].map(([name, Icon]) => (
                 <button
                   key={String(name)}
-                  aria-pressed={mode === name}
-                  onClick={() => view(String(name))}
+                  aria-pressed={!layer && mode === name}
+                  onClick={() => {
+                    inspect(undefined);
+                    view(String(name));
+                  }}
                 >
                   <Icon />
                   {String(name)}
@@ -294,13 +314,19 @@ function Studio() {
               >
                 <img
                   src={
-                    mode === "Original"
+                    layer || mode === "Original"
                       ? photo.original
                       : grade?.preview || photo.original
                   }
                   alt="Photograph"
                 />
-                {compare && (
+                {layer && (
+                  <StructureOverlay
+                    structure={photo.analysis.structure}
+                    layer={layer}
+                  />
+                )}
+                {!layer && compare && (
                   <>
                     <img
                       alt="Original"
@@ -370,7 +396,12 @@ function Studio() {
               className="auto"
               disabled={!photo}
               onClick={() => {
-                set({ ...defaults });
+                inspect(undefined);
+                set({
+                  ...defaults,
+                  colour_only: settings.colour_only,
+                  protect: settings.protect,
+                });
                 view("Compare");
               }}
             >
@@ -410,6 +441,20 @@ function Studio() {
               />
             </label>
             <button
+              className="toggle colour-lock"
+              aria-pressed={settings.colour_only}
+              onClick={() =>
+                set({ ...settings, colour_only: !settings.colour_only })
+              }
+            >
+              <Palette /> Colour only <i />
+            </button>
+            <small>
+              {settings.colour_only
+                ? "Preserves original brightness and contrast"
+                : "Exposure and tone adjustments enabled"}
+            </small>
+            <button
               className="toggle"
               aria-pressed={settings.protect}
               onClick={() => set({ ...settings, protect: !settings.protect })}
@@ -425,34 +470,53 @@ function Studio() {
               </p>
             )}
           </section>
-          {photo && <Analysis photo={photo} grade={grade} />}
+          {photo && (
+            <Analysis
+              photo={photo}
+              grade={grade}
+              layer={layer}
+              select={(value) => {
+                inspect(value);
+                if (value && window.matchMedia("(max-width: 850px)").matches)
+                  document
+                    .querySelector(".canvas")
+                    ?.scrollIntoView({ block: "center" });
+              }}
+            />
+          )}
           <section>
             <h2>
               <ChartNoAxesColumn />
               Manual adjustments
             </h2>
-            {options.controls.map((k) => (
-              <label key={k}>
-                {k}
-                <span>{Math.round(100 * (settings.manual[k] || 0))}</span>
-                <input
-                  type="range"
-                  min="-100"
-                  max="100"
-                  value={(settings.manual[k] || 0) * 100}
-                  onChange={(e) =>
-                    set({
-                      ...settings,
-                      intensity: settings.intensity || 1,
-                      manual: {
-                        ...settings.manual,
-                        [k]: +e.target.value / 100,
-                      },
-                    })
-                  }
-                />
-              </label>
-            ))}
+            {options.controls
+              .filter(
+                (k) =>
+                  !settings.colour_only ||
+                  ["temperature", "tint", "saturation", "vibrance"].includes(k),
+              )
+              .map((k) => (
+                <label key={k}>
+                  {k}
+                  <span>{Math.round(100 * (settings.manual[k] || 0))}</span>
+                  <input
+                    type="range"
+                    min="-100"
+                    max="100"
+                    value={(settings.manual[k] || 0) * 100}
+                    onChange={(e) =>
+                      set({
+                        ...settings,
+                        intensity: settings.intensity || 1,
+                        manual: {
+                          ...settings.manual,
+                          [k]: +e.target.value / 100,
+                        },
+                      })
+                    }
+                  />
+                </label>
+              ))}
           </section>
         </aside>
       </div>

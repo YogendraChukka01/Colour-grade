@@ -33,8 +33,11 @@ def bound(x, b=1):
     return round(float(np.clip(x, -b, b)), 5)
 
 
-def predict(a, style="Auto", intensity=1, protect=True, manual=None):
-    if style == "Auto":
+def predict(
+    a, style="Auto", intensity=1, protect=True, manual=None, *, colour_only=False
+):
+    automatic = style == "Auto"
+    if automatic:
         style = (
             {
                 "Portrait": "Soft portrait",
@@ -59,6 +62,11 @@ def predict(a, style="Auto", intensity=1, protect=True, manual=None):
         * (1 - 0.5 * a["saturation"])
         * (0.75 if protect and not a["faces"] else 1)
     )
+    if colour_only:
+        # Compensate for the smaller chromatic response in dark frames.
+        strength *= 1.4 + 0.8 * (1 - a["median"])
+        if automatic:
+            strength *= min(1, a["saturation"] / 0.07)
     delta = m * (0.46 if night else 1) - a["median"]
     if a.get("subject_luminance") is not None:
         delta = 0.6 * delta + 0.4 * (m - a["subject_luminance"])
@@ -103,4 +111,40 @@ def predict(a, style="Auto", intensity=1, protect=True, manual=None):
             f"{a['scene']} cues · {style}",
         ],
     )
+    structure = a.get("structure", {})
+    p["colour_only"] = colour_only
+    p["local_balance"] = round(
+        min(0.8, structure.get("mixed_light", 0) * 2.5)
+        * (0.35 if a["scene"] == "Golden hour" else 1),
+        4,
+    )
+    p["detail_protection"] = round(0.25 + 0.5 * structure.get("detail", 0), 4)
+    if structure:
+        p["grid"] = structure["grid"]
+    if colour_only:
+        for name in (
+            "exposure",
+            "contrast",
+            "highlights",
+            "shadows",
+            "blacks",
+            "whites",
+            "black_point",
+        ):
+            p[name] = 0
+        p["white_point"] = p["gamma"] = 1
+        p["reasons"][:2] = [
+            "Original luminance preserved",
+            f"{structure['shadows']:.0%} shadows · {structure['highlights']:.0%} highlights"
+            if structure
+            else "Tone adjustments bypassed",
+        ]
+    if p["local_balance"] > 0.1:
+        p["reasons"].append(
+            "Local white balance follows neutral samples in differently lit areas"
+        )
+    if structure:
+        p["reasons"].append(
+            "Fine detail and areas of visual focus receive gentler colour shifts"
+        )
     return p

@@ -46,11 +46,19 @@ def process(req, action):
     item = cache[req.id]
     item[0] = monotonic()
     _, data, preview, a, mask = item
-    p = predict(a, req.style, req.intensity, req.protect, req.manual)
+    p = predict(
+        a,
+        req.style,
+        req.intensity,
+        req.protect,
+        req.manual,
+        colour_only=req.colour_only,
+    )
     result, p, q = checked(preview, p, mask)
     if action == "export":
         full, p, q = checked(decode(data), p, mask)
         return encode(full, req.format), p["intensity"], q
+    p.pop("grid", None)
     return dict(
         config=p, quality=q, preview=url(result) if action == "preview" else None
     )

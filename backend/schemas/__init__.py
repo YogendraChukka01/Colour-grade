@@ -11,6 +11,7 @@ class RequestConfig(BaseModel):
     style: str = "Auto"
     intensity: float = Field(1, ge=0, le=1)
     protect: bool = True
+    colour_only: bool = False
     manual: dict[str, float] = {}
     format: Literal["JPEG", "PNG", "WEBP"] = "PNG"
 

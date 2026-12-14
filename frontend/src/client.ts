@@ -2,12 +2,14 @@ export type Settings = {
   style: string;
   intensity: number;
   protect: boolean;
+  colour_only: boolean;
   manual: Record<string, number>;
 };
 export const defaults: Settings = {
   style: "Auto",
   intensity: 1,
   protect: true,
+  colour_only: true,
   manual: {},
 };
 export const percent = (n: number) => Math.round(100 * n) + "%";
@@ -20,6 +22,12 @@ export type Photo = {
   original: string;
   analysis: {
     scene: string;
+    structure: {
+      focus_source: string;
+      shadows: number;
+      highlights: number;
+      grid: [number, number, number, number][][];
+    };
     confidence: number;
     method: string;
     light: string;

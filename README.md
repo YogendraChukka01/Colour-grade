@@ -35,10 +35,16 @@ dimensions.
 ## Grade a photo
 
 1. Select **Upload** or drop a file. Auto chooses a direction based on scene cues and calculates the adjustments.
-2. Drag the comparison divider. Switch to **Original** or **Graded** for an unobstructed view.
-3. Try an aesthetic and adjust intensity. Expand **Grading decisions** for the measured inputs. Scroll down for exposure, tone, colour and white balance controls.
+2. **Colour only** is on by default. It preserves the luminance of each source pixel while grading colour. Turn it off to enable exposure, contrast and other tone controls. Drag the comparison divider. Switch to **Original** or **Graded** for an unobstructed view.
+3. Try an aesthetic and adjust intensity. Expand **Grading decisions** for the measured inputs. Scroll down for manual adjustments.
 4. **Reset** shows the normalized source at zero intensity. **Auto Grade** resets manual offsets and recomputes the automatic result.
 5. Export PNG for lossless pixels, or use JPEG or WebP for smaller files. JPEG is unavailable for inputs with alpha.
+
+### Inspect the grade
+
+Under **Image structure**, select **Focus** to see likely areas of visual attention, **Detail** to inspect local edges and texture, or **Colour cast** to see local deviations from the global neutral estimate. Cyan highlights stronger focus and detail. The cast overlay shows estimated colour shifts. These overlays are for inspection only. Select **Compare** to return to the grade.
+
+The engine softens colour shifts over strong edges and likely subjects. It compensates for opposing colour casts using nearby neutral midtones. The focus estimate uses face detection, texture and colour contrast with the outer frame. It can pick up distinctive background objects. For closest brightness fidelity, export PNG. JPEG and WebP compression can change individual pixels.
 
 ### What drives the image analysis
 
