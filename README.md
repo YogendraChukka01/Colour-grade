@@ -2,7 +2,11 @@
 
 A local photo grading studio built around an adaptive CPU colour pipeline. Drop in a JPEG, PNG or WebP, compare the original and graded previews, then export at the original oriented dimensions. The studio opens with an editable sample. All three examples use the same upload and processing path as your photographs.
 
-![Chroma Engine studio with the coffee example](docs/studio.png)
+[![Before-and-after colour grading in Chroma Engine](docs/studio.png)](benchmarks/comparison.jpg)
+
+[View the comparison sheet](benchmarks/comparison.jpg) · [How it was evaluated](benchmarks/README.md)
+
+This version grades **uploaded still photos**. It changes colour without regenerating the image; real-time camera grading is not part of V1.
 
 ## Run locally
 
