@@ -48,8 +48,29 @@ def checked(im, p, mask):
         out, gamut = render(im, config, mask)
         if out.size != im.size:
             raise ValueError("Resolution changed")
-        q = validate(source, sample(out), mask, gamut)
+        graded = sample(out)
+        q = validate(source, graded, mask, gamut)
         if not q["issues"]:
-            return out, config, {**q, "retries": history}
+            visible = (
+                np.asarray(small(im).getchannel("A")) > 0
+                if im.mode == "RGBA"
+                else slice(None)
+            )
+            colour_delta = (
+                cv2.cvtColor(graded, cv2.COLOR_RGB2Lab)
+                - cv2.cvtColor(source, cv2.COLOR_RGB2Lab)
+            )[visible]
+            mean_delta_e = (
+                np.linalg.norm(colour_delta, axis=-1).mean() if colour_delta.size else 0
+            )
+            return (
+                out,
+                config,
+                {
+                    **q,
+                    "retries": history,
+                    "mean_delta_e": round(float(mean_delta_e), 2),
+                },
+            )
         history.append(q["issues"])
     raise ValueError("Unsafe output")

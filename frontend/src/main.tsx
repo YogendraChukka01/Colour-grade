@@ -336,7 +336,7 @@ function Studio() {
                       }}
                     />
                     <b>Before</b>
-                    <b className="right">After</b>
+                    <b className="right">{grade ? "After" : "Grading…"}</b>
                     <div className="line" style={{ left: split + "%" }}>
                       <ChevronsLeftRight />
                     </div>
@@ -463,6 +463,18 @@ function Studio() {
               Skin protection
               <i />
             </button>
+            {busy === "" &&
+              grade &&
+              settings.intensity > 0 &&
+              (grade.quality.mean_delta_e ?? Infinity) < 2 && (
+                <p>
+                  {grade.quality.mean_delta_e === 0
+                    ? "The grade left this preview unchanged."
+                    : "This grade makes a subtle change."}{" "}
+                  Try an aesthetic like Teal and orange for a stronger colour
+                  shift.
+                </p>
+              )}
             {!!grade?.quality.retries.length && (
               <p>
                 Quality guard reduced intensity to{" "}

@@ -15,6 +15,12 @@ for (const width of [1440, 390])
       .setInputFiles("public/astronaut.png");
     await expect(page.getByText("512 × 512 · sRGB")).toBeVisible();
     await expect(save).toBeEnabled();
+    const original = await page
+      .getByRole("img", { name: "Original", exact: true })
+      .getAttribute("src");
+    await expect(
+      page.getByRole("img", { name: "Photograph" }),
+    ).not.toHaveAttribute("src", original!);
     const lock = page.getByRole("button", { name: "Colour only" });
     await expect(lock).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByLabel(/^exposure/i)).toHaveCount(0);

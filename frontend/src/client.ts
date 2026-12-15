@@ -41,6 +41,7 @@ export type Grade = {
   config: Settings & { reasons: string[] };
   quality: {
     retries: string[][];
+    mean_delta_e?: number;
     after: { highlight_clip: number; shadow_clip: number };
   };
 };

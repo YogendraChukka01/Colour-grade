@@ -89,14 +89,14 @@ def grade(x, p, mask, lut=None, field=None):
     lightness = lightness[..., None]
     cold, warm = p["balance"]
     y += y * (1 - y) * np.asarray(p["rgb_curves"], np.float32)
-    y += (
-        4
-        * lightness
-        * (1 - lightness)
-        * (
-            cold * (1 - lightness) * np.array([-0.65, 0.18, 0.55], np.float32)
-            + warm * lightness * np.array([0.55, 0.12, -0.55], np.float32)
-        )
+    tone_weight = 4 * lightness * (1 - lightness)
+    if p.get("colour_only"):
+        # Retain separation in deep shadows and bright midtones. True black
+        # and white still remain unchanged after projecting to source luma.
+        tone_weight = np.sqrt(tone_weight)
+    y += tone_weight * (
+        cold * (1 - lightness) * np.array([-0.65, 0.18, 0.55], np.float32)
+        + warm * lightness * np.array([0.55, 0.12, -0.55], np.float32)
     )
     if lut is not None:
         y = lut3d(y, lut)

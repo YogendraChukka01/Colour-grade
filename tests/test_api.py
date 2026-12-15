@@ -93,5 +93,8 @@ def test_structure_preview_matches_export():
     payload = {"id": res["id"], "colour_only": True, "manual": {"exposure": 1}}
     grade = client.post("/api/preview", json=payload).json()
     assert grade["config"]["colour_only"] and grade["config"]["exposure"] == 0
+    assert grade["quality"]["mean_delta_e"] >= 5
+    bypass = client.post("/api/preview", json={**payload, "intensity": 0}).json()
+    assert bypass["quality"]["mean_delta_e"] == 0
     export = client.post("/api/export", json=payload)
     assert base64.b64decode(grade["preview"].split(",")[1]) == export.content

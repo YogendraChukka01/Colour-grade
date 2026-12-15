@@ -45,8 +45,10 @@ def predict(
                 "Urban": "Urban cinematic",
                 "Golden hour": "Golden hour",
                 "Night": "Cinematic",
-                "Architecture": "Neutral professional",
-                "Indoor": "Neutral professional",
+                "Architecture": "Natural DSLR"
+                if colour_only
+                else "Neutral professional",
+                "Indoor": "Natural DSLR" if colour_only else "Neutral professional",
                 "Landscape": "Natural DSLR",
                 "Food": "Warm cinematic",
             }.get(a["scene"], "Natural DSLR")
@@ -63,8 +65,8 @@ def predict(
         * (0.75 if protect and not a["faces"] else 1)
     )
     if colour_only:
-        # Compensate for the smaller chromatic response in dark frames.
-        strength *= 1.4 + 0.8 * (1 - a["median"])
+        # The luma lock removes the visible contribution of the tone curve.
+        strength *= 2.25 + 1.1 * (1 - a["median"])
         if automatic:
             strength *= min(1, a["saturation"] / 0.07)
     delta = m * (0.46 if night else 1) - a["median"]
@@ -72,6 +74,16 @@ def predict(
         delta = 0.6 * delta + 0.4 * (m - a["subject_luminance"])
     contrast = bound((span - a["dynamic_range"]) * 0.58, 0.2)
     chroma = bound((sat - a["saturation"]) * 0.45, 0.16) * strength
+    if colour_only:
+        # Keep pale colours and greens visible even when the whole-frame mean
+        # saturation is already close to the style target.
+        if style == "Nature enhancement":
+            chroma = max(chroma, 0.09 * strength)
+        if style == "Natural DSLR":
+            warm, cool = 0.026, 0.031
+        elif style == "Soft portrait":
+            warm, cool = 0.048, 0.024
+        chroma = bound(chroma, 0.27)
     p = dict(
         exposure=bound(delta * (3.2 if a["high"] < 0.48 else 2.1), 1.35),
         contrast=contrast,
