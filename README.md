@@ -40,6 +40,15 @@ dimensions.
 4. **Reset** shows the normalized source at zero intensity. **Auto Grade** resets manual offsets and recomputes the automatic result.
 5. Export PNG for lossless pixels, or use JPEG or WebP for smaller files. JPEG is unavailable for inputs with alpha.
 
+### Use a custom LUT
+
+Select **Import .cube LUT** under **Custom LUT**, then adjust **LUT strength**.
+The LUT is applied over the selected aesthetic in both preview and export.
+It uses the colour-only brightness lock and skin protection when enabled.
+Choose a display-ready 3D LUT intended for sRGB input, with 2–65 points per axis
+and output values from 0 to 1. Supported files are at most 16 MiB. Camera-log
+LUTs and files with a 1D shaper are outside this workflow.
+
 ### Inspect the grade
 
 Under **Image structure**, select **Focus** to see likely areas of visual attention, **Detail** to inspect local edges and texture, or **Colour cast** to see local deviations from the global neutral estimate. Cyan highlights stronger focus and detail. The cast overlay shows estimated colour shifts. These overlays are for inspection only. Select **Compare** to return to the grade.

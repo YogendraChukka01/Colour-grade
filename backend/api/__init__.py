@@ -11,15 +11,16 @@ from fastapi.responses import JSONResponse
 from starlette.formparsers import MultiPartParser
 
 from backend.core.images import LIMIT
+from backend.engine.correction.cube import MAX_CUBE_BYTES
 from backend.engine.segmentation import model
 from backend.schemas import RequestConfig, controls, styles
-from backend.services import ingest, process, prune, ttl
+from backend.services import ingest, process, prune, register_lut, ttl
 
 maximum = int(os.getenv("MAX_UPLOAD_MB", "40")) * 1024**2
 timeout = int(os.getenv("TIMEOUT_SECONDS", "120"))
 pool = ThreadPoolExecutor(1)
 slots = asyncio.Semaphore(4)
-MultiPartParser.spool_max_size = maximum + 65536
+MultiPartParser.spool_max_size = max(maximum, MAX_CUBE_BYTES) + 65536
 
 
 async def run(fn, *args):
@@ -59,9 +60,11 @@ async def guard(request: Request, call_next):
         length = request.headers.get("content-length", "")
         if not length.isdigit() or "transfer-encoding" in request.headers:
             return error(411, "Content-Length required")
-        if int(length) > (
-            maximum + 65536 if request.url.path == "/api/analyze" else 16384
-        ):
+        max_body = {
+            "/api/analyze": maximum + 65536,
+            "/api/luts": MAX_CUBE_BYTES + 65536,
+        }
+        if int(length) > max_body.get(request.url.path, 16384):
             return error(413, "Request too large")
         if request.headers.get("sec-fetch-site") == "cross-site":
             return error(403, "Cross-site upload blocked")
@@ -135,6 +138,18 @@ async def analyze(request: Request):
         if len(data) > maximum:
             return error(413, "Image too large")
     return await run(ingest, data)
+
+
+@app.post("/api/luts")
+async def upload_lut(request: Request):
+    async with request.form(max_files=1, max_fields=0) as form:
+        file = form.get("file")
+        if not file or not hasattr(file, "read"):
+            return error(422, "Choose a .cube file")
+        data = await file.read(MAX_CUBE_BYTES + 1)
+        if len(data) > MAX_CUBE_BYTES:
+            return error(413, "LUT exceeds 16 MiB")
+    return await run(register_lut, data)
 
 
 @app.post("/api/grade")

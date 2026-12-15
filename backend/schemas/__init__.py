@@ -12,6 +12,8 @@ class RequestConfig(BaseModel):
     intensity: float = Field(1, ge=0, le=1)
     protect: bool = True
     colour_only: bool = False
+    lut_id: str | None = Field(None, pattern=r"^[a-f0-9]{32}$")
+    lut_strength: float = Field(1, ge=0, le=1)
     manual: dict[str, float] = {}
     format: Literal["JPEG", "PNG", "WEBP"] = "PNG"
 

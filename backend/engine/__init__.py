@@ -37,7 +37,7 @@ def render(im, p, mask, lut=None):
     return out, count / (w * h)
 
 
-def checked(im, p, mask):
+def checked(im, p, mask, *, lut=None):
     def sample(image):
         return np.asarray(small(image).convert("RGB"), np.float32) / 255
 
@@ -45,7 +45,7 @@ def checked(im, p, mask):
     history = []
     for scale in (1, 0.7, 0.45, 0.2, 0):
         config = {**p, "intensity": p["intensity"] * scale}
-        out, gamut = render(im, config, mask)
+        out, gamut = render(im, config, mask, lut=lut)
         if out.size != im.size:
             raise ValueError("Resolution changed")
         graded = sample(out)

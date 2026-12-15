@@ -99,7 +99,12 @@ def grade(x, p, mask, lut=None, field=None):
         + warm * lightness * np.array([0.55, 0.12, -0.55], np.float32)
     )
     if lut is not None:
-        y = lut3d(y, lut)
+        if isinstance(lut, tuple):
+            table, low, high = lut
+            mapped = lut3d((y.clip(0, 1) - low) / (high - low), table)
+            y += (mapped - y) * p["lut_strength"]
+        else:
+            y = lut3d(y, lut)
     if field is not None:
         focus, texture = field[..., 0], field[..., 1]
         attenuation = (0.27 * focus + p["detail_protection"] * texture).clip(0, 0.65)

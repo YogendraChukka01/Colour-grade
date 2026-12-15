@@ -11,7 +11,7 @@ for (const width of [1440, 390])
     ).toBeLessThanOrEqual(width);
     await page.screenshot({ path: "/tmp/studio" + width + ".png" });
     await page
-      .locator("input[type=file]")
+      .locator("header input[type=file]")
       .setInputFiles("public/astronaut.png");
     await expect(page.getByText("512 × 512 · sRGB")).toBeVisible();
     await expect(save).toBeEnabled();
@@ -53,3 +53,31 @@ for (const width of [1440, 390])
     await page.getByText("Auto Grade").click();
     await expect(page.getByLabel(/Intensity/)).toHaveValue("100");
   });
+
+test("Apply and remove a custom LUT", async ({ page }) => {
+  await page.goto("/");
+  const save = page.getByRole("button", { name: "Export" });
+  const photo = page.getByRole("img", { name: "Photograph" });
+  await expect(save).toBeEnabled();
+  const originalGrade = (await photo.getAttribute("src"))!;
+  const applied = page.waitForResponse((response) =>
+    response.url().endsWith("/api/preview"),
+  );
+  await page.getByLabel("LUT file").setInputFiles({
+    name: "mute-red.cube",
+    mimeType: "text/plain",
+    buffer: Buffer.from(
+      "LUT_3D_SIZE 2\n0 0 0\n.8 0 0\n0 .95 0\n.8 .95 0\n0 0 1\n.8 0 1\n0 .95 1\n.8 .95 1\n",
+    ),
+  });
+  await expect(page.getByText("mute-red.cube · 2³")).toBeVisible();
+  const grade = await (await applied).json();
+  expect(grade.preview).not.toBe(originalGrade);
+  await expect(save).toBeEnabled();
+  const download = page.waitForEvent("download");
+  await save.click();
+  const bytes = await readFile(await (await download).path());
+  expect(bytes).toEqual(Buffer.from(grade.preview.split(",")[1], "base64"));
+  await page.getByRole("button", { name: "Remove LUT" }).click();
+  await expect(photo).toHaveAttribute("src", originalGrade);
+});

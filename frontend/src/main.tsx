@@ -101,6 +101,13 @@ function Studio() {
       styles: ["Auto"],
       controls: [],
     });
+  const [lut, setLut] = useState<{
+    id: string;
+    name: string;
+    size: number;
+    strength: number;
+  }>();
+  const lutInput = useRef<HTMLInputElement>(null);
   const [layer, inspect] = useState<Layer>();
   const [mode, view] = useState("Compare"),
     [split, slide] = useState(46),
@@ -120,6 +127,30 @@ function Studio() {
     if (!signal.aborted) {
       status("");
       warn(e.message);
+    }
+  }
+  async function importLut(file: File) {
+    const signal = next();
+    status("Importing LUT");
+    try {
+      const form = new FormData();
+      form.append("file", file);
+      const data = await (await call("luts", form, signal)).json();
+      if (!signal.aborted) {
+        setLut({
+          id: data.lut_id,
+          name: file.name,
+          size: data.size,
+          strength: 1,
+        });
+        set((current) =>
+          current.intensity ? current : { ...current, intensity: 1 },
+        );
+        view("Compare");
+        status("");
+      }
+    } catch (e) {
+      fail(e as Error, signal);
     }
   }
   async function load(source: string | File) {
@@ -165,7 +196,16 @@ function Studio() {
     const timer = setTimeout(async () => {
       try {
         const data = await (
-          await call("preview", { id: photo.id, ...settings }, signal)
+          await call(
+            "preview",
+            {
+              id: photo.id,
+              ...settings,
+              lut_id: lut?.id,
+              lut_strength: lut?.strength,
+            },
+            signal,
+          )
         ).json();
         if (!signal.aborted) {
           setGrade(data);
@@ -176,7 +216,7 @@ function Studio() {
       }
     }, 160);
     return () => clearTimeout(timer);
-  }, [photo, settings]);
+  }, [photo, settings, lut]);
   async function save() {
     if (!photo) return;
     const signal = next();
@@ -184,7 +224,13 @@ function Studio() {
     try {
       const response = await call(
         "export",
-        { id: photo.id, ...settings, format },
+        {
+          id: photo.id,
+          ...settings,
+          format,
+          lut_id: lut?.id,
+          lut_strength: lut?.strength,
+        },
         signal,
       );
       const link = document.createElement("a");
@@ -428,6 +474,50 @@ function Studio() {
               </select>
               <ChevronDown className="absolute right-3 top-3 pointer-events-none" />
             </div>
+            <h3>Custom LUT</h3>
+            <input
+              hidden
+              type="file"
+              accept=".cube"
+              aria-label="LUT file"
+              ref={lutInput}
+              onChange={(e) => {
+                if (e.target.files?.[0]) importLut(e.target.files[0]);
+                e.target.value = "";
+              }}
+            />
+            <div className="flex gap-2">
+              <button
+                onClick={() => lutInput.current?.click()}
+                disabled={!photo || !!busy}
+              >
+                {lut ? "Replace .cube LUT" : "Import .cube LUT"}
+              </button>
+              {lut && (
+                <button onClick={() => setLut(undefined)} disabled={!!busy}>
+                  Remove LUT
+                </button>
+              )}
+            </div>
+            {lut && (
+              <>
+                <p className="break-all">
+                  {lut.name} · {lut.size}³
+                </p>
+                <label>
+                  LUT strength <span>{percent(lut.strength)}</span>
+                  <input
+                    type="range"
+                    min="0"
+                    max="100"
+                    value={lut.strength * 100}
+                    onChange={(e) =>
+                      setLut({ ...lut, strength: +e.target.value / 100 })
+                    }
+                  />
+                </label>
+              </>
+            )}
             <label>
               Intensity <span>{percent(settings.intensity)}</span>
               <input

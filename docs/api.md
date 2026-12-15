@@ -9,6 +9,7 @@ FastAPI serves interactive documentation at /docs and the schema at /openapi.jso
 | GET /api/capabilities | none | formats, byte and pixel limits, TTL, inference method and device |
 | POST /api/analyze | multipart file field named file | id, dimensions, alpha flag, original preview as PNG data URL, analysis |
 | POST /api/grade | settings JSON | resolved config and quality diagnostics |
+| POST /api/luts | multipart file field named file | temporary lut_id and 3D grid size |
 | POST /api/preview | settings JSON | same plus a graded PNG data URL |
 | POST /api/export | settings JSON | image attachment, X-Intensity and X-Quality headers |
 
@@ -25,6 +26,12 @@ curl -fsS "$base/api/export" -H 'Content-Type: application/json' \
 The studio sends `"colour_only": true` by default. Use this on grade, preview and export to lock source luminance. Exposure, contrast, black and white levels and tonal offsets are ignored in this mode. For compatibility, omitting the flag retains the original colour and tone pipeline.
 
 The analyze response includes `analysis.structure`. Its grid has at most 32 cells on the long side and uses row-major order. Divide each cell by 1000 for the focus and texture weights, local red-minus-blue residual and local green-minus-magenta residual, in that order. The studio interpolates these measurements over the original for inspection. The renderer uses the cached grid. The grid is excluded from the resolved settings.
+
+To add a 3D LUT, upload a .cube file to /api/luts, then include the returned
+`lut_id` with `lut_strength` from 0 to 1 in your grading settings. The LUT is
+applied over the chosen aesthetic before skin and luminance protection.
+A strength of zero bypasses the LUT. The server holds up to eight LUTs in
+memory and expires them using the same inactivity TTL as image sessions.
 
 Only id is required. Defaults are Auto, intensity 1, protect true, no manual offsets and PNG. Intensity is 0–1 and each manual offset is normalized to −1 through 1. Exposure offsets span ±1.5 EV before bounding. Format accepts PNG, JPEG and WEBP. WebP dimensions cannot exceed 16,383. Grading is stateless relative to earlier edits. Send the complete desired settings each time.
 
